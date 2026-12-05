@@ -20,13 +20,13 @@ export default function OwTestPanel({report,busy,command,onRunAll,onRerun,onNavi
     <span className={'owunit-count '+(report.failed?'failed':'muted')}>{report.failed} failed</span></>}
    </div>
    <div className="owunit-panel-actions">
-    <button disabled={busy} title="Run all OWUnit tests in this project" onClick={onRunAll}><Play size={13}/> Run All</button>
+    <button disabled={busy} title="Run all OWUnit tests in the project's tests directory" onClick={onRunAll}><Play size={13}/> Run All Tests</button>
     <button disabled={busy||!command} title="Rerun selected tests" onClick={onRerun}><RotateCw size={13}/> Rerun</button>
    </div>
   </div>
   {busy&&<div className="owunit-execution"><Loader2 size={16} className="spin"/> Running OWUnit tests using the OW interpreter…</div>}
   {command&&<div className="owunit-command"><span>$</span> {command}</div>}
-  {!report&&!busy&&<div className="owunit-empty"><FlaskConical size={25}/><p>Run your OWUnit tests</p><small>Use the green play icons beside @Test methods, run a test file, or execute the full project suite.</small></div>}
+  {!report&&!busy&&<div className="owunit-empty"><FlaskConical size={25}/><p>Run your OWUnit tests</p><small>Run All Tests executes the project's tests directory in one action. Open a test file and choose Run File Tests to execute every test in that file. Results appear here and beside each executed test.</small></div>}
   {report&&<div className="owunit-report">
    <div className={'owunit-report-status '+(report.ok?'success':'failure')}>{report.ok?<CheckCircle2 size={16}/>:<XCircle size={16}/>}
     {report.ok?'All selected tests passed':'OWUnit reported failures'}
