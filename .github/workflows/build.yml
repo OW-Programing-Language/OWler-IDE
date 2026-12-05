@@ -110,9 +110,41 @@ jobs:
             src-tauri/target/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/deb/*.deb
 
+  native-system:
+    name: Bundled native system ABI (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install native system libraries
+        run: sudo apt-get update && sudo apt-get install -y clang pkg-config libyaml-dev libcurl4-openssl-dev libssl-dev libsqlite3-dev libjson-c-dev tzdata
+      - name: Stage bundled compiler and matching native system sources
+        run: npm run bundle:ow
+      - name: Compile and execute native system regression
+        run: |
+          set -euo pipefail
+          pkg-config --atleast-version=7.85.0 libcurl
+          sys="$GITHUB_WORKSPACE/vendor/ow/native-system"
+          jar="$GITHUB_WORKSPACE/vendor/ow/OwIDE.jar"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          java -jar "$jar" llvm "$sys/extra_smoke.ow" "$tmp/extra.ll"
+          clang -g -fsanitize=address,undefined "$tmp/extra.ll" "$sys/ow_system.c" "$sys/ow_system_extra.c" $(pkg-config --cflags --libs yaml-0.1 libcurl openssl sqlite3 json-c) -o "$tmp/extra"
+          cd "$tmp"
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./extra | tee output.log
+          grep -F OW_NATIVE_EXTRA_PASS output.log
+          ldd ./extra > dependencies.txt
+          if grep -Ei 'libjvm|libjava' dependencies.txt; then exit 1; fi
+
   publish-release:
     name: Publish complete desktop release
-    needs: [windows, mac-linux]
+    needs: [windows, mac-linux, native-system]
     permissions:
       contents: write
     if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
@@ -148,9 +180,9 @@ jobs:
       - name: Publish all packages in a single GitHub prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.2.0' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.3.0' }}
           target_commitish: ${{ github.sha }}
-          name: Owler IDE v0.2.0 — cross-platform installers
+          name: Owler IDE v0.3.0 — cross-platform installers
           prerelease: true
           fail_on_unmatched_files: true
           files: release-files/*
