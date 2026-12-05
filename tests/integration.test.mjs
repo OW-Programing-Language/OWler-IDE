@@ -143,6 +143,21 @@ test('real OWUnit integration runs a suite and a single annotated class method',
  assert.match(missing.stdout,/No @Test matched filter/);
 });
 
+test('real OWUnit directory run reports both passing and failing tests across files',{skip:!jar},()=>{
+ const dir=mkdtempSync(join(tmpdir(),'owler-suite-'));
+ try{
+  mkdirSync(join(dir,'tests'));
+  writeFileSync(join(dir,'tests','FirstTest.ow'),'@Test\nfn passes():\n  call: assert(true)\n');
+  writeFileSync(join(dir,'tests','SecondTest.ow'),'@Test\nfn fails():\n  call: assert(false, "expected failure")\n');
+  const report=compiler(['test','tests'],dir);
+  assert.notEqual(report.status,0);
+  assert.match(report.stdout,/FirstTest\.ow/);
+  assert.match(report.stdout,/SecondTest\.ow/);
+  assert.match(report.stdout,/\[PASS\] passes/);
+  assert.match(report.stdout,/\[FAIL\] fails/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
 test('new compiler runs annotated injection and module discovery, parses repositories and transactions',{skip:!jar},()=>{
  const dir=mkdtempSync(join(tmpdir(),'owler-components-'));
  try{
