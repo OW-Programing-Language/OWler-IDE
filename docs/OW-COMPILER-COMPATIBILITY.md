@@ -1,7 +1,7 @@
 # OWler IDE and the current OW compiler
 
 OWler pins an exact source commit of the [OW compiler](https://github.com/OW-Programing-Language/ow-lang)
-when packaging installers. See `scripts/bundle-ow.mjs` for the default revision.
+when packaging installers. The v0.3.0 default is `c771589f9bb24926d79e20f7e6c709359d984eb1`, the ecosystem reference from OWLang PR #71. See `scripts/bundle-ow.mjs` for the default revision.
 To test another compiler during development, set `OWLER_OW_BIN`; during bundling
 use `OW_REF`. An older compiler cannot understand newly introduced syntax.
 
@@ -46,7 +46,10 @@ fn greet(name: string):
 | String arrays (`string_array`) | Yes | Yes, typed reference-counted native arrays |
 | `int_map`, `string_map`, `mixed_map`, nested dictionaries | Yes | Experimental native hash maps, no cycles/array or object values |
 | `map_keys`, `map_values`, `mixed_array` | Yes | Ordered snapshots; mixed arrays are read-only |
-| Class/object features | Yes | Not yet fully supported |
+| Class/object features | Yes | Restricted `@Native` classes, typed fields, dynamic defaults, supported inheritance and dispatch; no arbitrary object escape or strong-reference cycles |
+| Floating point | Yes | Supported double operations and C ABI |
+| `extern fn`, `ptr`, `callback_int` | Not executable as foreign calls | LLVM emission and explicit C linking |
+| Native system file/JSON/clock APIs | Separate interpreter APIs | POSIX C runtime; manual linking with system libraries |
 | Component annotations, generated repositories, transactions, module discovery | Yes (repositories and transactions need Night JDBC) | No |
 | Static module calculus and supported functors | Yes | Partial native lowering |
 | Night web routes / GUI runtime | Yes | Packaged runtime, not native LLVM |
@@ -61,6 +64,7 @@ runtime; it is not a fully native LLVM web executable.
 - `src/main.ow`: tiny YAML-style Hello World program.
 - `examples/native-features.ow`: an interpreter/native compatible example
   of arrays, function calls and dynamic Unicode strings.
+- `examples/native-objects.ow`: restricted native classes with typed dynamic field defaults.
 - `tests/ExampleTest.ow`: OWUnit starter.
 - `dependencies.yml`: pinned dependencies for the project.
 
@@ -77,6 +81,38 @@ ow test tests/
 
 The bundled Java toolchain is still needed **at compile time**, but a
 successfully compiled native program does not need the JVM **at runtime**.
+
+## Native system ABI (Linux)
+
+The installer stages the exact compiler's `native-system/` sources beside
+`OwIDE.jar` under its `ow-toolchain` resources directory. This is not a
+precompiled native SDK. Ordinary **Build** remains the real `ow build` command.
+For external C bindings, emit LLVM IR and explicitly link the required sources.
+Example using a terminal in an empty scratch directory:
+
+```sh
+# Set OW_TOOLCHAIN to the installed ow-toolchain directory.
+sys="$OW_TOOLCHAIN/native-system"
+java -jar "$OW_TOOLCHAIN/OwIDE.jar" llvm "$sys/extra_smoke.ow" extra.ll
+clang extra.ll "$sys/ow_system.c" "$sys/ow_system_extra.c" \
+  $(pkg-config --cflags --libs yaml-0.1 libcurl openssl sqlite3 json-c) -o extra
+./extra
+```
+
+This POSIX smoke requires libcurl >= 7.85, libyaml, OpenSSL, SQLite, json-c,
+Clang and timezone data. It writes a local smoke-test file; run in a fresh
+directory. Windows/macOS native system linking is not certified. Pure OW native
+objects and the IDE's interpreter workflows are separate from this ABI.
+
+## OWUnit suite actions
+
+**Run All Tests** runs the primary project's `tests/` directory, while
+**Run File Tests** runs every test in the active file. Right-click a folder
+to test a different directory. Each executed method displays its latest real
+pass/fail result in the editor gutter; tests that were not executed remain
+unmarked. The Tests panel shows totals and failure messages. Editing in OWler
+invalidates the gutter results; rerun the tests after changing source on disk.
+OWUnit remains interpreter-based.
 
 ## Runtime extensions and framework projects
 
