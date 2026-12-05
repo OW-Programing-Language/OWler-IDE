@@ -8,8 +8,8 @@ Owler combines a Rust/Tauri 2 native backend with a fast React/TypeScript fronte
 
 ## OW compiler sync — YAML signatures, native LLVM and current runtime
 
-OWler's packaged OW compiler is pinned to **`117884cfa873d38fccc312fc3a1f3af5552e1311`**,
-the merged compiler revision with the YAML-style function signatures (PR #53),
+OWler's packaged OW compiler is pinned to **`c771589f9bb24926d79e20f7e6c709359d984eb1`**,
+the ecosystem reference compiler from OWLang PR #71, with YAML-style function signatures,
 native integer arrays and ARC, native typed array-function arguments/returns,
 reference-counted dynamic UTF-8 strings, LLVM generation and OWUnit testing.
 
@@ -75,6 +75,7 @@ project name and parent folder. The default console starter contains:
 my-ow-project/
 ├── src/main.ow               # YAML-style typed function; prints Hello, World!
 ├── examples/native-features.ow # arrays, dynamic strings, Unicode in native OW
+├── examples/native-objects.ow  # native objects and dynamic fields
 ├── tests/ExampleTest.ow      # annotated OWUnit starter test
 ├── dependencies.yml           # pinned Math Questions + OWUnit repositories
 ├── .gitignore                 # excludes downloaded .ow/deps cache
@@ -252,9 +253,9 @@ The organization URL is intentionally spelled as the actual GitHub account: **`O
 
 MIT for Owler source (see `LICENSE`). OW and the bundled JDK/Zig have their own licenses; the bundling script retains source license notices.
 
-## OWler IDE v0.2.0
+## OWler IDE v0.3.0
 
-The bundled OW compiler is pinned to 377b7c18981b9028e7f9dbbda4f6bf6aa8bfed32. The editor supports component and repository annotations, typed native collection suggestions, dictionary builtins and context-aware repository completion. New project starters include Night annotated HTTP, flOW modules and OWCord ping. Runtime JARs can be explicitly selected per primary workspace under Tools → JVM Runtime Extensions for Run, Check, Test and web preview. Selections are session-only and never loaded from untrusted project files; set credentials in the parent environment. Native builds and OW package are distinct from JVM extension runs; packaging extension JARs automatically is not supported. See [compatibility](docs/OW-COMPILER-COMPATIBILITY.md).
+The bundled OW compiler is pinned to c771589f9bb24926d79e20f7e6c709359d984eb1. The editor recognizes @Native classes, extern declarations, opaque pointers, integer callbacks and native floating-point operations. New projects include a native object ownership example. Bundled native-system sources match the compiler revision; POSIX system ABI linking requires external development libraries and Clang. Use **Run All Tests** for the project's tests directory or **Run File Tests** for all tests in the active file; executed tests display pass/fail gutter markers. The editor also supports component and repository annotations, typed native collection suggestions, dictionary builtins and context-aware repository completion. New project starters include Night annotated HTTP, flOW modules and OWCord ping. Runtime JARs can be explicitly selected per primary workspace under Tools → JVM Runtime Extensions for Run, Check, Test and web preview. Selections are session-only and never loaded from untrusted project files; set credentials in the parent environment. Native builds and OW package are distinct from JVM extension runs; packaging extension JARs automatically is not supported. See [compatibility](docs/OW-COMPILER-COMPATIBILITY.md).
 
 ### Live workspace synchronization
 
