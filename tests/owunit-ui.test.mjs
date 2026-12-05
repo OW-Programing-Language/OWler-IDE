@@ -9,7 +9,7 @@ const read=path=>readFileSync(resolve(root,path),'utf8');
 const compiled=ts.transpileModule(read('src/lib/owTests.ts'),{
  compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
 }).outputText;
-const {discoverOwTests,isOwTestFile}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
+const {discoverOwTests,isOwTestFile,testGutterStatus}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 
 test('discovers class tests and top-level tests with exact gutter lines',()=>{
  const tests=discoverOwTests([
@@ -76,4 +76,15 @@ test('every generated project has an OWUnit template and pinned dependency',()=>
  assert.match(owTest,/@Test/);
  assert.match(owTest,/@AfterEach/);
  assert.match(owTest,/OWAssert/);
+});
+
+test('suite result glyphs match the exact file and method, including duplicate names',()=>{
+ const results=[{file:'tests/one/Test.ow',name:'Suite.a',passed:true},{file:'tests/two/Test.ow',name:'Suite.a',passed:false}];
+ assert.equal(testGutterStatus('tests/one/Test.ow','Suite.a',results),'passed');
+ assert.equal(testGutterStatus('tests/two/Test.ow','Suite.a',results),'failed');
+ assert.equal(testGutterStatus('tests/three/Test.ow','Suite.a',results),'idle');
+ assert.equal(testGutterStatus('tests/one/Test.ow','Suite.b',results),'idle');
+ assert.match(read('src/App.tsx'),/setTestResults\(report\.results\)/);
+ assert.match(read('src/components/EditorPane.tsx'),/Run File Tests/);
+ assert.match(read('src/components/OwTestPanel.tsx'),/Run All Tests/);
 });
