@@ -29,6 +29,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore Maven dependency cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-${{ hashFiles('scripts/bundle-ow.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-
       - name: Install packages
         run: npm ci
       - name: Run frontend and project workflow contracts
