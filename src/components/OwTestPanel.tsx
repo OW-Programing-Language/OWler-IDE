@@ -4,6 +4,10 @@ import type {OwTestReport,OwTestResult} from '../lib/api';
 
 type Props={
  report:OwTestReport|null;
+ liveTesting:boolean;
+ liveStatus:'idle'|'waiting'|'running'|'blocked';
+ canLiveTest:boolean;
+ onToggleLive:()=>void;
  busy:boolean;
  command:string;
  onRunAll:()=>void;
@@ -11,7 +15,7 @@ type Props={
  onNavigate:(test:OwTestResult)=>void;
 };
 
-export default function OwTestPanel({report,busy,command,onRunAll,onRerun,onNavigate}:Props){
+export default function OwTestPanel({report,busy,command,liveTesting,liveStatus,canLiveTest,onToggleLive,onRunAll,onRerun,onNavigate}:Props){
  const [showOutput,setShowOutput]=useState(false);
  return <div className="owunit-panel">
   <div className="owunit-panel-head">
@@ -20,10 +24,12 @@ export default function OwTestPanel({report,busy,command,onRunAll,onRerun,onNavi
     <span className={'owunit-count '+(report.failed?'failed':'muted')}>{report.failed} failed</span></>}
    </div>
    <div className="owunit-panel-actions">
+    <button className={liveTesting?"owunit-live-toggle enabled":"owunit-live-toggle"} aria-pressed={liveTesting} disabled={!canLiveTest&&!liveTesting} title="Automatically save OW edits and run project tests" onClick={onToggleLive}><span className="owunit-live-dot"/> Live Testing {liveTesting?"ON":"OFF"}</button>
     <button disabled={busy} title="Run all OWUnit tests in the project's tests directory" onClick={onRunAll}><Play size={13}/> Run All Tests</button>
     <button disabled={busy||!command} title="Rerun selected tests" onClick={onRerun}><RotateCw size={13}/> Rerun</button>
    </div>
   </div>
+  {liveTesting&&<div className="owunit-live-status" role="status">{liveStatus==="blocked"?"Live Testing paused: resolve file conflicts or save manually, then edit again.":liveStatus==="waiting"?"Waiting for typing to stop…":liveStatus==="running"?"Checking your latest edits…":"Watching OW edits · auto-save enabled"}</div>}
   {busy&&<div className="owunit-execution"><Loader2 size={16} className="spin"/> Running OWUnit tests using the OW interpreter…</div>}
   {command&&<div className="owunit-command"><span>$</span> {command}</div>}
   {!report&&!busy&&<div className="owunit-empty"><FlaskConical size={25}/><p>Run your OWUnit tests</p><small>Run All Tests executes the project's tests directory in one action. Open a test file and choose Run File Tests to execute every test in that file. Results appear here and beside each executed test.</small></div>}
