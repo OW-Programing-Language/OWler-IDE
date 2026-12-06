@@ -20,6 +20,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore Maven dependency cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-${{ hashFiles('scripts/bundle-ow.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Maven
         run: choco install maven -y --no-progress
@@ -66,6 +73,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore Maven dependency cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-${{ hashFiles('scripts/bundle-ow.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-
       - uses: dtolnay/rust-toolchain@stable
       - name: Linux Tauri libraries
         if: runner.os == 'Linux'
@@ -122,6 +136,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore Maven dependency cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-${{ hashFiles('scripts/bundle-ow.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-owler-maven-v1-
       - name: Install native system libraries
         run: sudo apt-get update && sudo apt-get install -y clang pkg-config libyaml-dev libcurl4-openssl-dev libssl-dev libsqlite3-dev libjson-c-dev tzdata
       - name: Stage bundled compiler and matching native system sources
