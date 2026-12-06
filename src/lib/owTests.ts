@@ -49,3 +49,10 @@ export function isOwTestFile(path:string):boolean{
  const filename=path.split('/').pop()??'';
  return filename.endsWith('Test.ow')||filename.endsWith('_test.ow');
 }
+
+/** Exact workspace-relative file and fully qualified test name; never match by basename. */
+export function testGutterStatus(path:string,name:string,results:readonly {file:string;name:string;passed:boolean}[]):'passed'|'failed'|'idle'{
+ const normalize=(value:string)=>value.replaceAll('\\','/').replace(/^\.\//,'');
+ const result=results.find(r=>normalize(r.file)===normalize(path)&&r.name===name);
+ return result?(result.passed?'passed':'failed'):'idle';
+}

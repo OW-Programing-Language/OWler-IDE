@@ -8,9 +8,11 @@ import {tmpdir} from 'node:os';
 import {extractToolchainZip} from '../scripts/extract-toolchain-zip.mjs';
 
 // This suite requires the freshly built OW compiler, not mocks or source scans.
-// CI sets OW_JAR after bundle:ow; a missing compiler is reported as skipped locally.
+// Use the bundled compiler when OW_JAR is absent; missing compiler fails in CI.
 const root=resolve(import.meta.dirname,'..');
-const jar=process.env.OW_JAR?resolve(root,process.env.OW_JAR):null;
+const bundled=join(root,'vendor','ow','OwIDE.jar');
+const jar=process.env.OW_JAR?resolve(root,process.env.OW_JAR):existsSync(bundled)?bundled:null;
+if(process.env.CI && (!jar || !existsSync(jar)))throw new Error('CI requires a real OW compiler; bundle it first or set OW_JAR');
 function compiler(args,cwd=root){
  const result=spawnSync('java',['-jar',jar,...args],{cwd,encoding:'utf8',timeout:120000});
  if(result.error)throw result.error;
@@ -49,6 +51,27 @@ test('real OW compiler supports YAML signatures, native arrays and dynamic strin
   assert.match(ll,/%ow\.string/);
   assert.match(ll,/@__ow_native_string_concat/);
  }finally{rmSync(temp,{recursive:true,force:true});}
+});
+
+test('real compiler emits LLVM for native objects and executes the binary on Linux',{skip:!jar},()=>{
+ const dir=mkdtempSync(join(tmpdir(),'owler-native-objects-'));
+ try{
+  const entry=join(root,'src-tauri','templates','native-objects.ow');
+  const output=join(dir,'objects.ll');
+  const emitted=compiler(['llvm',entry,output],dir);
+  assert.equal(emitted.status,0,emitted.stdout+'\n'+emitted.stderr);
+  assert.ok(existsSync(output));
+  if(process.platform==='linux'){
+   const bin=join(dir,'objects');
+   const built=spawnSync('clang',['-g','-fsanitize=address,undefined',output,'-o',bin],{encoding:'utf8',timeout:120000});
+   assert.ifError(built.error);
+   assert.equal(built.status,0,built.stdout+'\n'+built.stderr);
+   const run=spawnSync(bin,[],{encoding:'utf8',timeout:30000,env:{...process.env,ASAN_OPTIONS:'detect_leaks=1:halt_on_error=1',UBSAN_OPTIONS:'halt_on_error=1'}});
+   assert.ifError(run.error);
+   assert.equal(run.status,0,run.stdout+'\n'+run.stderr);
+   assert.match(run.stdout,/PASS: dynamic native field defaults/);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
 // Bind the test to its own port: port 8080 may already be occupied on CI.
@@ -118,6 +141,21 @@ test('real OWUnit integration runs a suite and a single annotated class method',
  const missing=compiler(['test','tests/CalculatorTest.ow','--filter','CalculatorTest.notFound'],fixture);
  assert.notEqual(missing.status,0,'Unknown test selector must fail');
  assert.match(missing.stdout,/No @Test matched filter/);
+});
+
+test('real OWUnit directory run reports both passing and failing tests across files',{skip:!jar},()=>{
+ const dir=mkdtempSync(join(tmpdir(),'owler-suite-'));
+ try{
+  mkdirSync(join(dir,'tests'));
+  writeFileSync(join(dir,'tests','FirstTest.ow'),'@Test\nfn passes():\n  call: assert(true)\n');
+  writeFileSync(join(dir,'tests','SecondTest.ow'),'@Test\nfn fails():\n  call: assert(false, "expected failure")\n');
+  const report=compiler(['test','tests'],dir);
+  assert.notEqual(report.status,0);
+  assert.match(report.stdout,/FirstTest\.ow/);
+  assert.match(report.stdout,/SecondTest\.ow/);
+  assert.match(report.stdout,/\[PASS\] passes/);
+  assert.match(report.stdout,/\[FAIL\] fails/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
 test('new compiler runs annotated injection and module discovery, parses repositories and transactions',{skip:!jar},()=>{

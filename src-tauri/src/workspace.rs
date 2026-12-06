@@ -506,6 +506,8 @@ fn scaffold_project(parent: &Path, name: &str, kind: &str) -> Result<PathBuf, St
             &include_str!("../templates/owunit-test.ow").replace("__TEST_CLASS__", "ExampleTest"))?;
         create_file(&dir, "examples/native-features.ow",
             include_str!("../templates/native-features.ow"))?;
+        create_file(&dir, "examples/native-objects.ow",
+            include_str!("../templates/native-objects.ow"))?;
         create_file(&dir, ".gitignore", ".ow/deps/\ndist/\nbuild/\now-data.json\n.owcord-data/\n.env\n.env.*\n!.env.example\n*.exe\n*.msi\n")?;
         create_file(&dir, "README.md", &format!(
             "# {name}\n\nCreated with OWler IDE.\n\n\
@@ -583,6 +585,7 @@ mod tests {
         assert!(project.join("src/main.ow").is_file());
         assert!(project.join("dependencies.yml").is_file());
         assert!(project.join("examples/native-features.ow").is_file());
+        assert!(project.join("examples/native-objects.ow").is_file());
       }
       Ok::<(), String>(())
     })();

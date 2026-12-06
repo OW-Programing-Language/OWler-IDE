@@ -10,7 +10,7 @@ import {existsSync,cpSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,copyFileSyn
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {extractToolchainZip} from './extract-toolchain-zip.mjs';
-const OW_REF=process.env.OW_REF||'377b7c18981b9028e7f9dbbda4f6bf6aa8bfed32';
+const OW_REF=process.env.OW_REF||'c771589f9bb24926d79e20f7e6c709359d984eb1';
 const sourceUrl='https://github.com/OW-Programing-Language/ow-lang.git';
 const root=resolve(import.meta.dirname,'..');
 const dest=join(root,'vendor','ow');
@@ -36,6 +36,10 @@ try{
  if(!existsSync(jar))throw new Error(`Expected compiler jar missing: ${jar}`);
  rmSync(dest,{recursive:true,force:true});mkdirSync(dest,{recursive:true});
  copyFileSync(jar,join(dest,'OwIDE.jar'));
+ // Ship matching source-level native system ABI, not precompiled platform libraries.
+ const nativeSystem=join(owSource,'native-system');
+ if(!existsSync(join(nativeSystem,'ow_system_extra.c')))throw new Error('Compiler lacks native system phase 2 sources');
+ cpSync(nativeSystem,join(dest,'native-system'),{recursive:true});
  if(existsSync(join(owSource,'LICENSE')))copyFileSync(join(owSource,'LICENSE'),join(dest,'OW-LICENSE'));
  log('Bundling a full JDK (java, javac and jpackage) so OW applications can build after install…');
  cpSync(javaHome,join(dest,'jdk'),{recursive:true,force:true,dereference:true,filter:(src)=>!/(^|[\\/])(demo|sample|src\.zip)$/.test(src)});

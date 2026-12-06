@@ -175,6 +175,8 @@
 .monaco-editor .owler-test-gutter-play{cursor:pointer!important}
 .monaco-editor .owler-test-gutter-play::before{content:'▶';display:block;color:#77d7a1;font-size:12px;line-height:19px;text-align:center;text-shadow:0 0 9px #48b98080;transition:transform .1s}
 .monaco-editor .owler-test-gutter-play:hover::before{color:#adffd0;transform:scale(1.15)}
+.monaco-editor .owler-test-gutter-play.owler-test-gutter-passed::before{content:'✓';color:#77d7a1;text-shadow:none;font-weight:bold}
+.monaco-editor .owler-test-gutter-play.owler-test-gutter-failed::before{content:'✕';color:#ff8ea1;text-shadow:none;font-weight:bold}
 .ow-test-action{display:flex;align-items:center;gap:4px;padding:0 9px!important;font-size:10px!important;color:#79dca8!important}
 .ow-test-action:hover{color:#afffcf!important}
 .owunit-panel{display:flex;flex-direction:column;height:100%;min-height:0;overflow:auto;background:#0e1522;color:#c5d3e8}

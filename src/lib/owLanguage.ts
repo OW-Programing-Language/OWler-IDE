@@ -5,9 +5,10 @@ export const OW_KEYWORDS = [
   'functor_type','type','include','import','set','return','print','call','if',
   'else','while','for','switch','case','default','break','continue','returns','route',
   'respond','serve','save','find','delete','with_type','new','this','private',
-  'public','field','where','true','false','null','and','or','not','assert','try','catch','finally','throw'
+  'public','field','extern','where','true','false','null','and','or','not','assert','try','catch','finally','throw'
 ];
 export const OW_ANNOTATIONS = {
+ Native:'Restricted LLVM-native class with typed fields and supported object operations.',
  Test:'OWUnit test function or method.',
  BeforeEach:'OWUnit setup hook.',
  AfterEach:'OWUnit teardown hook.',
@@ -38,6 +39,10 @@ export function isRepositoryReceiver(lineBeforeCursor:string,source:string):bool
 }
 const descriptions:Record<string,string>={
  ...OW_ANNOTATIONS,
+ extern:'Declare a native C ABI function (extern fn); requires linked implementation and is not executable by the interpreter.',
+ native_null:'Create a null opaque native pointer.',
+ native_string_copy:'Copy a borrowed native UTF-8 C string into an owned OW string.',
+ native_callback:'Create a supported static native callback from a named OW function.',
  module_scan:'Discover loaded publicly reachable modules by structural signature. Interpreter only.',
  component_scan:'Discover annotated singleton components by stereotype, or All.',
  component_get:'Retrieve a concrete annotated singleton by class name.',
@@ -99,10 +104,14 @@ export const OW_TYPES=[
  {name:'mixed_map',detail:'Native string-keyed tagged integer/string/nested-map dictionary'},
  {name:'mixed',detail:'Native tagged integer/string/nested-map value'},
  {name:'mixed_array',detail:'Native ordered snapshot of mixed map values (read-only indexed access)'},
- {name:'float',detail:'Floating point (interpreter; not yet native LLVM)'}
+ {name:'float',detail:'Floating point (interpreter and supported native double operations)'},
+ {name:'ptr',detail:'Opaque native C pointer; explicit ownership and lifetime'},
+ {name:'callback_int',detail:'Native callback with supported integer ABI'}
 ] as const;
-const builtins=['module_scan','component_scan','component_get','component_mount','extension','map_get','map_set','map_delete','map_has','map_size','map_keys','map_values','load','exists','sleep','now_ms','len','str','int','float','bool','array','mod','rand','time_ms','input','json','json_parse','body','body_json','param','query','response','ui_run','ui_run_web','ui_run_native','ui_heading','ui_text','ui_button','ui_image','ui_col','ui_row','ui_card','ui_grid','ui_bar','ui_space','ui_stop'];
+const builtins=['native_null','native_string_copy','native_callback','module_scan','component_scan','component_get','component_mount','extension','map_get','map_set','map_delete','map_has','map_size','map_keys','map_values','load','exists','sleep','now_ms','len','str','int','float','bool','array','mod','rand','time_ms','input','json','json_parse','body','body_json','param','query','response','ui_run','ui_run_web','ui_run_native','ui_heading','ui_text','ui_button','ui_image','ui_col','ui_row','ui_card','ui_grid','ui_bar','ui_space','ui_stop'];
 const snippets:[string,string,string][]=[
+ ['Native class','@Native\nclass ${1:Counter}:\n  field value int: ${2:0}','Native'],
+ ['Native C ABI declaration','extern fn ${1:host_function}(${2:value} int) -> ${3:int}','extern'],
  ['Annotated service','@Service\nclass ${1:ExampleService}:\n  fn message():\n    returns: string\n    return: "${2:Hello}"','Service'],
  ['Annotated controller','@Controller\nclass ${1:ExampleController}:\n  @Inject\n  field private service ${2:ExampleService}\n\n  @GetMapping("/api/example")\n  fn get():\n    returns: string\n    return: this.service.message()','Controller'],
  ['Generated repository','@Repository("${1:app_users}", "${2:id}")\nclass ${3:UserRepository}:','Repository'],
@@ -141,9 +150,9 @@ export function registerOwLanguage(editor:typeof import('monaco-editor')){
   tokenizer:{root:[
    [/^\s*#[^\n]*/,'comment'],
    [/^\s*@(Test|BeforeEach|AfterEach)\b/,'owunit.annotation'],
-   [/^\s*@(Service|Controller|Repository|Inject|Transactional|GetMapping|PostMapping)\b/,'ow.annotation'],
+   [/^\s*@(Native|Service|Controller|Repository|Inject|Transactional|GetMapping|PostMapping)\b/,'ow.annotation'],
    [/\b(?:GET|POST|PUT|PATCH|DELETE|OPTIONS)\b/,'type.identifier'],
-   [/\b(?:int|string|bool|array|float|string_array|int_map|string_map|mixed_map|mixed_array|mixed)\b/,'type.identifier'],
+   [/\b(?:int|string|bool|array|float|string_array|int_map|string_map|mixed_map|mixed_array|mixed|ptr|callback_int)\b/,'type.identifier'],
    [/[a-zA-Z_][\w]*/,{cases:{'@keywords':'keyword','@builtins':'predefined','@default':'identifier'}}],
    [/\b\d+(?:\.\d+)?\b/,'number'],
    [/"([^"\\]|\\.)*"/,'string'],

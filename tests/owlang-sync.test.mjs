@@ -51,9 +51,10 @@ test('Monaco advertises YAML signatures, native strings and OWUnit test support'
  assert.match(source,/string \+ string/);
 });
 
-test('bundler is pinned to the merged OW YAML-signature compiler',()=>{
- assert.match(read('scripts/bundle-ow.mjs'),/377b7c18981b9028e7f9dbbda4f6bf6aa8bfed32/);
+test('bundler is pinned to the ecosystem reference compiler',()=>{
+ assert.match(read('scripts/bundle-ow.mjs'),/c771589f9bb24926d79e20f7e6c709359d984eb1/);
  assert.match(read('README.md'),/YAML-style/);
+ assert.match(read('scripts/bundle-ow.mjs'),/ow_system_extra\.c/);
 });
 
 test('editor recognizes new OW annotations, native collections and discovery builtins',()=>{

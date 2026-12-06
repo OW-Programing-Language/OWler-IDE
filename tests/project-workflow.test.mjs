@@ -58,7 +58,7 @@ test('reload updates opened tabs without discarding unsaved changes',()=>{
 
 test('bundled OW revision contains project dependency resolver',()=>{
  const script=read('scripts/bundle-ow.mjs');
- assert.match(script,/377b7c18981b9028e7f9dbbda4f6bf6aa8bfed32/);
+ assert.match(script,/c771589f9bb24926d79e20f7e6c709359d984eb1/);
 });
 
 test('right-click dependencies.yml invokes the real OW dependency update command',()=>{
