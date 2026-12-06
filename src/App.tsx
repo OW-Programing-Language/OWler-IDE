@@ -94,6 +94,7 @@ export default function App(){
  const testEditEpoch=useRef(0);
  const [liveTesting,setLiveTesting]=useState(false);
  const liveEnabledRef=useRef(false);
+ const liveSessionRef=useRef(0);
  const [liveRevision,setLiveRevision]=useState(0);
  const lastLiveAttempt=useRef(0);
  const [liveStatus,setLiveStatus]=useState<'idle'|'waiting'|'running'|'blocked'>('idle');
@@ -336,7 +337,7 @@ export default function App(){
   }
   setTabs(ts=>ts.map(t=>t.path===path?{...t,content}:t));
  },[]);
- const saveAll=useCallback(async(automatic=false)=>{
+ const saveAll=useCallback(async(automatic=false,session=liveSessionRef.current)=>{
   const dirty=tabsRef.current.filter(t=>t.content!==t.saved&&(!automatic||t.path.endsWith('.ow')));
   if(!dirty.length)return true;
   if(syncPaused.current)return false;
@@ -350,7 +351,7 @@ export default function App(){
     }
    }
    for(const t of dirty){
-    if(automatic&&!liveEnabledRef.current)return false;
+    if(automatic&&(!liveEnabledRef.current||session!==liveSessionRef.current))return false;
     let expected:string|null=t.saved;
     if(t.diskState==='missing'){
      if(automatic)return false;
@@ -364,7 +365,7 @@ export default function App(){
       expected=disk;
      }
     }
-    if(automatic&&!liveEnabledRef.current)return false;
+    if(automatic&&(!liveEnabledRef.current||session!==liveSessionRef.current))return false;
     await call('write_file_checked',{path:t.path,content:t.content,expectedContent:expected,expectedRoots});
     setTabs(ts=>ts.map(tab=>tab.path===t.path?{...tab,saved:t.content,diskState:undefined}:tab));
    }
@@ -391,23 +392,25 @@ export default function App(){
   testRunLock.current=true;setTestBusy(true);
   let epoch=syncEpoch.current;
   const requestedEdit=testEditEpoch.current;
+  const session=liveSessionRef.current;
+  const liveCurrent=()=>liveEnabledRef.current&&session===liveSessionRef.current;
   const requestedRoots=JSON.stringify(rootsRef.current);
   try{
    if(automatic)setLiveStatus('running');
-   if(!(await saveAll(automatic))){if(automatic&&liveEnabledRef.current)setLiveStatus('blocked');return;}
+   if(!(await saveAll(automatic,session))){if(automatic&&liveCurrent())setLiveStatus('blocked');return;}
    epoch=syncEpoch.current;
-   if(automatic&&(!liveEnabledRef.current||requestedRoots!==JSON.stringify(rootsRef.current)||requestedEdit!==testEditEpoch.current))return;
+   if(automatic&&(!liveCurrent()||requestedRoots!==JSON.stringify(rootsRef.current)||requestedEdit!==testEditEpoch.current)){if(liveCurrent())setLiveStatus('waiting');return;}
    const editEpoch=testEditEpoch.current;
    setTestTarget(target);setTestFilter(filter);setTestReport(null);setTestResults([]);
    if(!automatic){setPanelMode('tests');setTerminalVisible(true);}
    const report=await call<OwTestReport>('ow_test',{target,filter});
-   if(epoch!==syncEpoch.current||(automatic&&(!liveEnabledRef.current||editEpoch!==testEditEpoch.current)))return;
+   if(epoch!==syncEpoch.current||(automatic&&(!liveCurrent()||editEpoch!==testEditEpoch.current))){if(automatic&&liveCurrent())setLiveStatus('waiting');return;}
    setTestReport(report);
    if(editEpoch===testEditEpoch.current)setTestResults(report.results);
    if(automatic)setLiveStatus('idle');
    if(!automatic)toast(report.ok?('OWUnit: '+report.passed+' test(s) passed'):('OWUnit failed: '+report.passed+' passed, '+report.failed+' failed'),!report.ok);
   }catch(e){
-   if(epoch!==syncEpoch.current||(automatic&&(!liveEnabledRef.current||requestedEdit!==testEditEpoch.current)))return;
+   if(epoch!==syncEpoch.current||(automatic&&(!liveCurrent()||requestedEdit!==testEditEpoch.current))){if(automatic&&liveCurrent())setLiveStatus('waiting');return;}
    const error=String(e);
    setTestReport({ok:false,passed:0,failed:0,results:[],exit_code:null,output:error});
    if(automatic)setLiveStatus('idle');else toast('OWUnit: '+error.slice(0,240),true);
@@ -415,12 +418,12 @@ export default function App(){
  },[workspace,saveAll,toast]);
 
  // Session-only opt-in: never execute tests automatically in a newly opened project.
- useEffect(()=>{liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');},[workspace,rootKey]);
+ useEffect(()=>{liveSessionRef.current++;liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');},[workspace,rootKey]);
  const toggleLiveTesting=useCallback(()=>{
-  if(liveEnabledRef.current){liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');return;}
+  if(liveEnabledRef.current){liveSessionRef.current++;liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');return;}
   if(!workspace||rootsRef.current.length!==1){toast('Live Testing requires one open project',true);return;}
   if(!confirm('Enable Live Testing for this project? OWler will automatically save modified .ow files and execute tests/ after edits. Only enable this for trusted projects and tests.'))return;
-  liveEnabledRef.current=true;setLiveTesting(true);setLiveStatus('waiting');setLiveRevision(v=>v+1);
+  liveSessionRef.current++;liveEnabledRef.current=true;setLiveTesting(true);setLiveStatus('waiting');setLiveRevision(v=>v+1);
   setPanelMode('tests');setTerminalVisible(true);
  },[workspace,toast]);
  useEffect(()=>{
