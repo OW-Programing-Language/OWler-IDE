@@ -10,6 +10,7 @@ import {existsSync,cpSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,copyFileSyn
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {extractToolchainZip} from './extract-toolchain-zip.mjs';
+import {buildMaven} from './maven-build.mjs';
 const OW_REF=process.env.OW_REF||'c771589f9bb24926d79e20f7e6c709359d984eb1';
 const sourceUrl='https://github.com/OW-Programing-Language/ow-lang.git';
 const root=resolve(import.meta.dirname,'..');
@@ -30,7 +31,7 @@ try{
   run('git',['checkout',OW_REF],owSource);
  }
  log('Building OW from source with Maven…');
- run(process.platform==='win32'?'mvn.cmd':'mvn',['-B','-q','-DskipTests','clean','package'],owSource);
+ await buildMaven(owSource);
  const actualRef=execFileSync('git',['rev-parse','HEAD'],{cwd:owSource,encoding:'utf8'}).trim();
  const jar=join(owSource,'target','OwIDE.jar');
  if(!existsSync(jar))throw new Error(`Expected compiler jar missing: ${jar}`);
