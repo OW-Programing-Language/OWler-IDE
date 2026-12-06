@@ -198,17 +198,21 @@ jobs:
               shutil.copy2(package, destination)
               print(f"Staged {destination} ({destination.stat().st_size} bytes)")
           PY
-      - name: Publish all packages in a single GitHub prerelease
+      - name: Publish all packages in a single GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.3.0' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.4.0' }}
           target_commitish: ${{ github.sha }}
-          name: Owler IDE v0.3.0 — cross-platform installers
-          prerelease: true
+          name: Owler IDE v0.4.0 — Live Testing
+          prerelease: false
+          make_latest: true
+          draft: false
           fail_on_unmatched_files: true
           files: release-files/*
           body: |
-            Owler IDE Tauri desktop installers built from the OWler-IDE repository.
+            OWler IDE v0.4.0 introduces opt-in Live Testing: edit OW source, wait 900 ms, and OWUnit runs automatically with pass/fail gutter markers.
+            Includes checked auto-save, stale-result protection, the LLVM-native compiler integration and Maven dependency caching/retries.
+            Live Testing runs the interpreter, not LLVM hot reload.
             Windows: .exe (NSIS), .msi. macOS: .dmg. Linux: .deb.
             These CI-built installers are not code-signed; install and runtime smoke tests
             are still recommended before production distribution.

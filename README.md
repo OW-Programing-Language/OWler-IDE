@@ -265,7 +265,7 @@ The desktop explorer automatically checks open workspace roots every ~1.2 second
 
 Owler defers workspace restore and the single compiler readiness probe until after initial rendering. Workspace scans, CLI detection, GitHub authentication and Discord IPC run off the UI thread; GitHub authentication and tool discovery are on demand. Monaco and xterm load when first used. File tree rendering uses stable keyed rows and indexed Git changes. These are source-level performance improvements, not a measured cold-start speed guarantee.
 
-## Live Testing (development branch)
+## OWler IDE v0.4.0 — Live Testing
 
 Enable **Live Testing** in the OWUnit panel or **Live** in the toolbar for a trusted, single-root project. Owler automatically saves modified `.ow` files after 900 ms of editing inactivity and runs `ow test tests/` with the interpreter. Other modified files are not automatically saved. Results appear in the Tests panel and editor gutter. Edits during an active run are queued as a new revision; outdated automatic results are discarded. Only one test process runs at a time.
 
