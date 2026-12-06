@@ -13,6 +13,7 @@ import EditorPane from './components/EditorPane';
 import OwTestPanel from './components/OwTestPanel';
 import {reconcileDiskTabs} from './lib/liveSync';
 import {discoverOwTests,isOwTestFile} from './lib/owTests';
+import {LIVE_TEST_DEBOUNCE_MS,shouldScheduleLiveTest} from './lib/liveTesting';
 import {TerminalPanel,type Session} from './components/TerminalPanel';
 import {call,isDesktop,flattenNodes,fileName,dirname,statusName,COLLAB_PERMISSIONS,type FileNode,type GitSnapshot,type Tab,type DiskUpdate,type WorkspaceSnapshot,type ToolchainInfo,type OwDiagnostic,type OwCheckReport,type OwTestReport,type OwTestResult,type GithubPullRequest,type CliAvailability,type BranchList,type GithubAuth,type Collaborator} from './lib/api';
 
@@ -91,6 +92,12 @@ export default function App(){
  const [testResults,setTestResults]=useState<OwTestResult[]>([]);
  const testRunLock=useRef(false);
  const testEditEpoch=useRef(0);
+ const [liveTesting,setLiveTesting]=useState(false);
+ const liveEnabledRef=useRef(false);
+ const liveSessionRef=useRef(0);
+ const [liveRevision,setLiveRevision]=useState(0);
+ const lastLiveAttempt=useRef(0);
+ const [liveStatus,setLiveStatus]=useState<'idle'|'waiting'|'running'|'blocked'>('idle');
  const [testTarget,setTestTarget]=useState('');
  const [testFilter,setTestFilter]=useState<string|undefined>();
  const [problems,setProblems]=useState<OwDiagnostic[]>([]);
@@ -324,33 +331,46 @@ export default function App(){
   setTabs(next);if(active===path)setActive(next[next.length-1]?.path??'');
  },[tabs,active]);
  const changeFile=useCallback((path:string,content:string)=>{
-  if(tabsRef.current.find(t=>t.path===path)?.content!==content){testEditEpoch.current++;setTestResults([]);}
+  if(tabsRef.current.find(t=>t.path===path)?.content!==content){
+   testEditEpoch.current++;setTestResults([]);
+   if(liveEnabledRef.current&&path.endsWith('.ow')){setTestReport(null);setLiveStatus('waiting');setLiveRevision(v=>v+1);}
+  }
   setTabs(ts=>ts.map(t=>t.path===path?{...t,content}:t));
  },[]);
- const saveAll=useCallback(async()=>{
-  const dirty=tabsRef.current.filter(t=>t.content!==t.saved);
+ const saveAll=useCallback(async(automatic=false,session=liveSessionRef.current)=>{
+  const dirty=tabsRef.current.filter(t=>t.content!==t.saved&&(!automatic||t.path.endsWith('.ow')));
   if(!dirty.length)return true;
   if(syncPaused.current)return false;
   const expectedRoots=[...rootsRef.current];
   syncEpoch.current++;syncPaused.current++;
   try{
+   // Live testing never asks to overwrite or recreate an externally modified file.
+   if(automatic){
+    for(const t of dirty){
+     if(t.diskState||await call<string>('read_file',{path:t.path})!==t.saved)return false;
+    }
+   }
    for(const t of dirty){
+    if(automatic&&(!liveEnabledRef.current||session!==liveSessionRef.current))return false;
     let expected:string|null=t.saved;
     if(t.diskState==='missing'){
+     if(automatic)return false;
      if(!confirm(t.path+' was deleted or renamed outside OWler. Recreate it with your editor contents?'))return false;
      expected=null;
     }else{
      const disk=await call<string>('read_file',{path:t.path});
      if(disk!==t.saved){
+      if(automatic)return false;
       if(!confirm(t.path+' changed outside OWler. Overwrite the latest disk version with your editor contents? Cancel to keep both versions.'))return false;
       expected=disk;
      }
     }
+    if(automatic&&(!liveEnabledRef.current||session!==liveSessionRef.current))return false;
     await call('write_file_checked',{path:t.path,content:t.content,expectedContent:expected,expectedRoots});
     setTabs(ts=>ts.map(tab=>tab.path===t.path?{...tab,saved:t.content,diskState:undefined}:tab));
    }
-   void refreshGit();toast('Saved '+dirty.length+' file(s)');return true;
-  }catch(e){toast(String(e),true);return false;}
+   void refreshGit();if(!automatic)toast('Saved '+dirty.length+' file(s)');return true;
+  }catch(e){if(!automatic)toast(String(e),true);return false;}
   finally{syncPaused.current--;syncEpoch.current++}
  },[refreshGit,toast]);
  const reloadDiskFile=useCallback(async(path:string)=>{
@@ -366,29 +386,55 @@ export default function App(){
    toast('Reloaded '+path);
   }catch(e){toast('Cannot reload disk version: '+String(e),true)}
  },[toast]);
- const runOwTests=useCallback(async(target='.',filter?:string)=>{
+ const runOwTests=useCallback(async(target='.',filter?:string,automatic=false)=>{
   if(!workspace){toast('Open an OW project before running tests',true);return}
   if(testRunLock.current)return;
   testRunLock.current=true;setTestBusy(true);
   let epoch=syncEpoch.current;
+  const requestedEdit=testEditEpoch.current;
+  const session=liveSessionRef.current;
+  const liveCurrent=()=>liveEnabledRef.current&&session===liveSessionRef.current;
+  const requestedRoots=JSON.stringify(rootsRef.current);
   try{
-   if(!(await saveAll()))return;
+   if(automatic)setLiveStatus('running');
+   if(!(await saveAll(automatic,session))){if(automatic&&liveCurrent())setLiveStatus('blocked');return;}
    epoch=syncEpoch.current;
+   if(automatic&&(!liveCurrent()||requestedRoots!==JSON.stringify(rootsRef.current)||requestedEdit!==testEditEpoch.current)){if(liveCurrent())setLiveStatus('waiting');return;}
    const editEpoch=testEditEpoch.current;
    setTestTarget(target);setTestFilter(filter);setTestReport(null);setTestResults([]);
-   setPanelMode('tests');setTerminalVisible(true);
+   if(!automatic){setPanelMode('tests');setTerminalVisible(true);}
    const report=await call<OwTestReport>('ow_test',{target,filter});
-   if(epoch!==syncEpoch.current)return;
+   if(epoch!==syncEpoch.current||(automatic&&(!liveCurrent()||editEpoch!==testEditEpoch.current))){if(automatic&&liveCurrent())setLiveStatus('waiting');return;}
    setTestReport(report);
    if(editEpoch===testEditEpoch.current)setTestResults(report.results);
-   toast(report.ok?('OWUnit: '+report.passed+' test(s) passed'):('OWUnit failed: '+report.passed+' passed, '+report.failed+' failed'),!report.ok);
+   if(automatic)setLiveStatus('idle');
+   if(!automatic)toast(report.ok?('OWUnit: '+report.passed+' test(s) passed'):('OWUnit failed: '+report.passed+' passed, '+report.failed+' failed'),!report.ok);
   }catch(e){
-   if(epoch!==syncEpoch.current)return;
+   if(epoch!==syncEpoch.current||(automatic&&(!liveCurrent()||requestedEdit!==testEditEpoch.current))){if(automatic&&liveCurrent())setLiveStatus('waiting');return;}
    const error=String(e);
    setTestReport({ok:false,passed:0,failed:0,results:[],exit_code:null,output:error});
-   toast('OWUnit: '+error.slice(0,240),true);
+   if(automatic)setLiveStatus('idle');else toast('OWUnit: '+error.slice(0,240),true);
   }finally{testRunLock.current=false;setTestBusy(false)}
  },[workspace,saveAll,toast]);
+
+ // Session-only opt-in: never execute tests automatically in a newly opened project.
+ useEffect(()=>{liveSessionRef.current++;liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');},[workspace,rootKey]);
+ const toggleLiveTesting=useCallback(()=>{
+  if(liveEnabledRef.current){liveSessionRef.current++;liveEnabledRef.current=false;setLiveTesting(false);setLiveStatus('idle');return;}
+  if(!workspace||rootsRef.current.length!==1){toast('Live Testing requires one open project',true);return;}
+  if(!confirm('Enable Live Testing for this project? OWler will automatically save modified .ow files and execute tests/ after edits. Only enable this for trusted projects and tests.'))return;
+  liveSessionRef.current++;liveEnabledRef.current=true;setLiveTesting(true);setLiveStatus('waiting');setLiveRevision(v=>v+1);
+  setPanelMode('tests');setTerminalVisible(true);
+ },[workspace,toast]);
+ useEffect(()=>{
+  if(!workspace||!shouldScheduleLiveTest(liveTesting&&liveEnabledRef.current,testBusy,liveRevision,lastLiveAttempt.current))return;
+  const timer=setTimeout(()=>{
+   if(!liveEnabledRef.current||testRunLock.current)return;
+   lastLiveAttempt.current=liveRevision;
+   void runOwTests('tests',undefined,true);
+  },LIVE_TEST_DEBOUNCE_MS);
+  return ()=>clearTimeout(timer);
+ },[workspace,liveTesting,testBusy,liveRevision,runOwTests]);
 
  const createOwUnitTest=useCallback(async(rootPath?:string)=>{
   if(!workspace){toast('Open an OW project first',true);return}
@@ -693,7 +739,7 @@ export default function App(){
    <div className="title-right"><span className={`runtime-indicator ${toolchain.available?'ready':''}`}><span/>{toolchain.available?'OW READY':toolchain.source==='Checking...'?'OW CHECKING':'OW TOOLCHAIN'}</span><button title="Command palette" onClick={()=>{setPalette(true);setPaletteQuery('')}}><Command size={15}/><span>Command palette</span><kbd>⌘ K</kbd></button><div className="title-avatar">OW</div></div>
   </div>
   <div className="toolbar"><div className="toolbar-leading"><button title="Toggle sidebar" onClick={()=>setSidebarVisible(v=>!v)}><Menu size={16}/></button><span className="toolbar-divider"/><span className="toolbar-label">WORKSPACE</span><ChevronRight size={13}/><b>{basename}</b></div>
-   <div className="toolbar-center"><button className="toolbar-action muted" onClick={()=>void runOwTests('tests')} title="Run all OWUnit tests" disabled={!workspace||testBusy}><FlaskConical size={15}/> Run All Tests</button><button className="toolbar-action muted" onClick={()=>void runOw('check')} title="Compile-time check"><Check size={15}/> Check</button><button className="toolbar-action muted" onClick={()=>void runOw('build')} title="Build native OW program (experimental LLVM subset)"><Package size={15}/> Build</button><button className="toolbar-action muted" onClick={()=>void runOw('llvm')} title="Emit LLVM IR to build/owler (experimental)"><Code2 size={15}/> LLVM IR</button><button className="toolbar-action muted" onClick={()=>void runWebApp()} title="Run web app (serve + open preview)"><Globe size={15}/> Run web</button><div className="dropdown"><button className="toolbar-action muted" onClick={()=>void runOw('package','web')} title="Package complete OW/Night web app"><Package size={15}/> Web app</button></div><button className="run-button" onClick={()=>void runOw('run')}><Play size={14} fill="currentColor"/> Run OW <kbd>F5</kbd></button></div>
+   <div className="toolbar-center"><button className="toolbar-action muted" onClick={()=>void runOwTests('tests')} title="Run all OWUnit tests" disabled={!workspace||testBusy}><FlaskConical size={15}/> Run All Tests</button><button className="toolbar-action muted" aria-pressed={liveTesting} title="Toggle automatic OWUnit tests after OW edits" disabled={!workspace||roots.length!==1} onClick={toggleLiveTesting}><Activity size={15}/> Live {liveTesting?"ON":"OFF"}</button><button className="toolbar-action muted" onClick={()=>void runOw('check')} title="Compile-time check"><Check size={15}/> Check</button><button className="toolbar-action muted" onClick={()=>void runOw('build')} title="Build native OW program (experimental LLVM subset)"><Package size={15}/> Build</button><button className="toolbar-action muted" onClick={()=>void runOw('llvm')} title="Emit LLVM IR to build/owler (experimental)"><Code2 size={15}/> LLVM IR</button><button className="toolbar-action muted" onClick={()=>void runWebApp()} title="Run web app (serve + open preview)"><Globe size={15}/> Run web</button><div className="dropdown"><button className="toolbar-action muted" onClick={()=>void runOw('package','web')} title="Package complete OW/Night web app"><Package size={15}/> Web app</button></div><button className="run-button" onClick={()=>void runOw('run')}><Play size={14} fill="currentColor"/> Run OW <kbd>F5</kbd></button></div>
    <div className="toolbar-trailing"><button onClick={()=>void reloadProject()} disabled={!workspace} title="Reload project and open files from disk (Ctrl+Shift+R)"><RefreshCw size={16}/></button><button onClick={()=>setTerminalVisible(v=>!v)} title="Toggle terminal"><PanelBottom size={17}/></button><button onClick={()=>{setSection('tools');setSidebarVisible(true)}} title="Development tools"><Settings2 size={17}/></button></div>
   </div>
   <div className="main-layout">
@@ -734,7 +780,7 @@ export default function App(){
     {terminalVisible&&<div className={`bottom-panel ${maxTerminal?'maximized':''}`} style={maxTerminal?undefined:{height:panelHeight,minHeight:120}}>
      <div className="owler-panel-tabs"><button className={panelMode==='terminal'?'selected':''} onClick={()=>setPanelMode('terminal')}><TerminalSquare size={13}/> Terminal</button><button className={panelMode==='problems'?'selected':''} onClick={()=>setPanelMode('problems')}><ShieldCheck size={13}/> Problems <span>{problems.length}</span></button><button className={panelMode==='tests'?'selected':''} onClick={()=>setPanelMode('tests')}><FlaskConical size={13}/> Tests <span>{testReport?testReport.results.length:0}</span></button><button className={panelMode==='preview'?'selected':''} onClick={()=>setPanelMode('preview')}><Globe size={13}/> Web preview</button><span className="owler-panel-spacer"/><button onClick={()=>setTerminalVisible(false)} title="Close panel"><X size={14}/></button></div>
      <div className="owler-panel-content" style={{display:panelMode==='terminal'?'block':'none'}}><TerminalPanel sessions={sessions} onNew={startSession} onRemove={id=>setSessions(ts=>ts.filter(s=>s.id!==id))} onHide={()=>setTerminalVisible(false)} onToggleSize={()=>setMaxTerminal(v=>!v)} maximized={maxTerminal}/></div>
-     {panelMode==='tests'&&<OwTestPanel report={testReport} busy={testBusy} command={testCommand} onRunAll={()=>void runOwTests('tests')} onRerun={()=>void runOwTests(testTarget,testFilter)} onNavigate={result=>void navigateOwTest(result)}/>}
+     {panelMode==='tests'&&<OwTestPanel report={testReport} busy={testBusy} command={testCommand} liveTesting={liveTesting} liveStatus={liveStatus} canLiveTest={!!workspace&&roots.length===1} onToggleLive={toggleLiveTesting} onRunAll={()=>void runOwTests('tests')} onRerun={()=>void runOwTests(testTarget,testFilter)} onNavigate={result=>void navigateOwTest(result)}/>}
       {panelMode==='problems'&&<div className="owler-problems">{problems.length?problems.map((d,i)=><button key={i} onClick={()=>void navigateProblem(d)}><span className="problem-error">●</span><b>{d.message}</b><small>{d.file}:{d.line}:{d.column}</small></button>):<div className="owler-no-problems"><ShieldCheck size={19}/> No compiler errors reported. Run <b>Check</b> to validate the active OW file.</div>}</div>}
      {panelMode==='preview'&&<div className="owler-preview"><div className="owler-preview-bar"><Globe size={14}/><input aria-label="Local preview URL" value={previewInput} onChange={e=>setPreviewInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')showPreview()}}/><button onClick={showPreview}><RefreshCw size={14}/> Open</button><button onClick={()=>void openUrl(previewUrl)} title="Open in browser"><ExternalLink size={14}/></button></div><iframe title="Local OW web application" src={previewUrl} referrerPolicy="no-referrer"/></div>}
     </div>}

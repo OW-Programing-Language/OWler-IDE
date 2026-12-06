@@ -216,3 +216,10 @@
 .owunit-output{background:#09101e;color:#9fb4cf;font:11px/1.7 'JetBrains Mono',monospace;padding:12px 17px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
 
 .explorer-sync{font-size:8px;letter-spacing:0;margin-left:4px;color:#8b9bb4}.explorer-sync.live{color:#74cda3}.explorer-sync.error{color:#e6ad68}.disk-conflict-dot{color:#f3be75;font-weight:bold}.disk-conflict-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:#3b2e20;color:#f1c98d;font-size:12px;border-bottom:1px solid #765534}.disk-conflict-banner button{flex-shrink:0;border:1px solid #aa8555;padding:4px 8px;border-radius:4px;color:#ffdfab}
+
+/* Opt-in OWUnit live testing status */
+.owunit-panel-actions{flex-wrap:wrap;justify-content:flex-end}
+.owunit-live-toggle .owunit-live-dot{width:7px;height:7px;border-radius:50%;background:#7388a7;flex-shrink:0}
+.owunit-panel-actions button.owunit-live-toggle.enabled{color:#96e0b9;border-color:#376b56;background:#204c3b}
+.owunit-live-toggle.enabled .owunit-live-dot{background:#96e0b9}
+.owunit-live-status{font-size:11px;color:#a6b6d1;padding:7px 15px;border-bottom:1px solid #273349}
