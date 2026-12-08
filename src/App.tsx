@@ -1,3 +1,4 @@
+import packageInfo from '../package.json';
 import {Fragment,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {open} from '@tauri-apps/plugin-dialog';
 import {openUrl} from '@tauri-apps/plugin-opener';
@@ -803,8 +804,8 @@ export default function App(){
   {showUpdate&&<div className="overlay" onMouseDown={()=>{if(updateState!=='downloading')setShowUpdate(false)}}><div className="dialog clone-dialog" onMouseDown={e=>e.stopPropagation()}><div className="dialog-top"><span className="dialog-icon"><Download size={21}/></span>{updateState!=='downloading'&&<button onClick={()=>setShowUpdate(false)}><X size={19}/></button>}</div>
    <h2>Software update</h2>
    {updateState==='checking'&&<p><Loader2 size={14} className="spin"/> Checking for a newer version of Owler IDE…</p>}
-   {updateState==='current'&&<p>You're up to date — Owler IDE <b>v0.2.0</b> is the latest version.</p>}
-   {updateState==='available'&&updateInfo&&<><p>A new version <b>v{updateInfo.version}</b> is available (you have v0.2.0). Installing replaces your current version automatically and restarts the IDE.</p>{updateInfo.notes&&<pre className="update-notes">{updateInfo.notes.slice(0,1200)}</pre>}</>}
+   {updateState==='current'&&<p>You're up to date — Owler IDE <b>v{packageInfo.version}</b> is the latest version.</p>}
+   {updateState==='available'&&updateInfo&&<><p>A new version <b>v{updateInfo.version}</b> is available (you have v{packageInfo.version}). Installing replaces your current version automatically and restarts the IDE.</p>{updateInfo.notes&&<pre className="update-notes">{updateInfo.notes.slice(0,1200)}</pre>}</>}
    {updateState==='downloading'&&<><p>Downloading and installing v{updateInfo?.version}… Owler will restart when it finishes.</p><div className="update-bar"><div style={{width:`${updateProgress}%`}}/></div><div className="update-pct">{updateProgress}%</div></>}
    {updateState==='error'&&<p className="collab-error">Update failed: {updateError}</p>}
    <div className="dialog-actions">{updateState!=='downloading'&&<button className="cancel" onClick={()=>setShowUpdate(false)}>Close</button>}{updateState==='available'&&<button className="primary" onClick={()=>void installUpdate()}><Download size={16}/> Install and restart</button>}{updateState==='error'&&<button className="primary" onClick={()=>void checkForUpdates()}><RefreshCw size={15}/> Retry</button>}</div></div></div>}

@@ -270,3 +270,7 @@ Owler defers workspace restore and the single compiler readiness probe until aft
 Enable **Live Testing** in the OWUnit panel or **Live** in the toolbar for a trusted, single-root project. Owler automatically saves modified `.ow` files after 900 ms of editing inactivity and runs `ow test tests/` with the interpreter. Other modified files are not automatically saved. Results appear in the Tests panel and editor gutter. Edits during an active run are queued as a new revision; outdated automatic results are discarded. Only one test process runs at a time.
 
 This mode is off by default, is reset when switching projects, and never silently overwrites external file changes. Resolve conflicts or save manually and make another edit to resume. Turning it off prevents new automatic runs and suppresses results from the old session; it does not forcibly terminate a test process that has already started. This is automatic interpreter-based testing, not native executable hot reload, and tests execute project code with the usual runtime permissions.
+
+## OWler IDE v0.4.1 — Windows Stability Update
+
+Background Git/GitHub, OW compiler and OWUnit processes no longer request visible Windows console windows. Integrated interactive terminals remain unchanged. GitHub Actions can retry rate-limited Maven Central downloads through a Google Cloud mirror without skipping build or integration tests.

@@ -201,18 +201,19 @@ jobs:
       - name: Publish all packages in a single GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.4.0' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.4.1' }}
           target_commitish: ${{ github.sha }}
-          name: Owler IDE v0.4.0 — Live Testing
+          name: Owler IDE v0.4.1 — Windows Stability Update
           prerelease: false
           make_latest: true
           draft: false
           fail_on_unmatched_files: true
           files: release-files/*
           body: |
-            OWler IDE v0.4.0 introduces opt-in Live Testing: edit OW source, wait 900 ms, and OWUnit runs automatically with pass/fail gutter markers.
-            Includes checked auto-save, stale-result protection, the LLVM-native compiler integration and Maven dependency caching/retries.
-            Live Testing runs the interpreter, not LLVM hot reload.
+            Fixes unwanted Windows console windows during background Git, GitHub and OW compiler operations, including periodic status refreshes and Live Testing.
+            Preserves interactive integrated terminals and adds Windows console regression coverage.
+            GitHub Actions falls back to the Google Cloud Maven Central mirror on HTTP 429; real compiler and integration tests remain required.
+            Includes all v0.4.0 Live Testing features.
             Windows: .exe (NSIS), .msi. macOS: .dmg. Linux: .deb.
             These CI-built installers are not code-signed; install and runtime smoke tests
             are still recommended before production distribution.

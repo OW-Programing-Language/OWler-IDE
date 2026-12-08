@@ -1,6 +1,6 @@
 use crate::{AppState,workspace,ow};
 use serde::Serialize;
-use std::{fs,path::{Path,PathBuf},process::Command};
+use std::{fs,path::{Path,PathBuf}};
 use tauri::{AppHandle,State};
 
 #[derive(Clone,Serialize)]
@@ -83,7 +83,7 @@ pub async fn ow_test(target:String,filter:Option<String>,app:AppHandle,state:Sta
     args.extend(["test".into(),relative]);
     if let Some(name)=filter {args.extend(["--filter".into(),name]);}
     tauri::async_runtime::spawn_blocking(move||{
-        let output=Command::new(program).args(args)
+        let output=crate::background_command(program).args(args)
             .current_dir(ow::plain(&root)).output()
             .map_err(|e|format!("Cannot run OWUnit: {e}"))?;
         let stdout=String::from_utf8_lossy(&output.stdout);

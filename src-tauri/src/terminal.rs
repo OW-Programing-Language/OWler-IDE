@@ -238,7 +238,7 @@ pub async fn reload_dependencies(path:String,app:AppHandle,state:State<'_,AppSta
  let (program,mut args)=crate::ow::toolchain(&app)?;
  args.extend(["deps".into(),"update".into()]);
  tauri::async_runtime::spawn_blocking(move||{
-  let output=std::process::Command::new(program)
+  let output=crate::background_command(program)
    .args(args)
    .current_dir(crate::ow::plain(&root))
    .output()
@@ -307,7 +307,7 @@ pub fn ow_serve(entry:Option<String>,app:AppHandle,state:State<'_,AppState>)->Re
  };
  // Best-effort asset build if the project ships one (e.g. generated/page.json).
  let build=cwd.join("scripts").join("build-web.mjs");
- if build.is_file(){ let _=std::process::Command::new("node").arg("scripts/build-web.mjs").current_dir(&cwd).output(); }
+ if build.is_file(){ let _=crate::background_command("node").arg("scripts/build-web.mjs").current_dir(&cwd).output(); }
  // The generic `ow`/bundled runtime may not implement `web_ui`. Prefer a
  // web-capable runtime: OW_JAR, or the project's packaged OW-lang runtime jar.
  let web_jar=std::env::var("OW_JAR").ok().map(std::path::PathBuf::from).filter(|p|p.is_file())

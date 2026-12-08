@@ -1,4 +1,4 @@
-use std::{path::PathBuf,process::Command};
+use std::path::PathBuf;
 use tauri::{AppHandle,Manager};
 use serde::Serialize;
 
@@ -64,7 +64,7 @@ fn probe_toolchain(app:AppHandle)->ToolchainInfo{
    let revision=if source=="Bundled OW compiler + JDK"{app.path().resource_dir().ok().and_then(|r|std::fs::read_to_string(r.join("ow-toolchain/toolchain.json")).ok()).and_then(|s|serde_json::from_str::<serde_json::Value>(&s).ok()).and_then(|v|v.get("ow_ref").and_then(|r|r.as_str()).map(str::to_owned))}else{None};
    // Run the probe from a plain temp dir: inheriting Owler's own (possibly
    // verbatim) cwd would break the bundled JDK's java.home detection.
-   let mut c=Command::new(&prog);c.args(&args).arg("version").current_dir(std::env::temp_dir());
+   let mut c=crate::background_command(&prog);c.args(&args).arg("version").current_dir(std::env::temp_dir());
    match c.output(){Ok(o)=>ToolchainInfo{source:source.into(),available:o.status.success(),version:String::from_utf8_lossy(&o.stdout).trim().to_string(),build_note:note,revision:revision.clone()},Err(e)=>ToolchainInfo{source:source.into(),available:false,version:format!("OW is not available: {e}"),build_note:note,revision:revision.clone()}}
   },
   Err(e)=>ToolchainInfo{source:"Unavailable".into(),available:false,version:e,build_note:note,revision:None}
@@ -108,7 +108,7 @@ pub fn ow_check(entry:String,app:AppHandle,state:tauri::State<'_,crate::AppState
     args.push("check".into());args.push(rel.clone());
     // Launch from a plain (non-verbatim) cwd: a `\\?\` working directory breaks
     // the bundled JDK's java.home detection when the install path has a space.
-    let output=Command::new(program).args(args).current_dir(plain(&root)).output().map_err(|e|format!("Unable to execute OW compiler: {e}"))?;
+    let output=crate::background_command(program).args(args).current_dir(plain(&root)).output().map_err(|e|format!("Unable to execute OW compiler: {e}"))?;
     let stdout=String::from_utf8_lossy(&output.stdout);
     let stderr=String::from_utf8_lossy(&output.stderr);
     let combined=format!("{stdout}{stderr}");
