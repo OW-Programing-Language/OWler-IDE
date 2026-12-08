@@ -520,7 +520,7 @@ fn scaffold_project(parent: &Path, name: &str, kind: &str) -> Result<PathBuf, St
             if kind=="owcord" { "See RUNTIME.md for extension setup. This application cannot be packaged with the current OW package command." .to_string() } else {format!("To bundle this project:\n\n```sh\now package src/main.ow --name {name} --type {} --out dist\n```", if kind == "web" || kind == "night" { "web" } else if kind == "ui" { "gui" } else { "console" })},
         ))?;
         // Git is optional; the project remains usable without it.
-        let _ = std::process::Command::new("git")
+        let _ = crate::background_command("git")
             .args(["init", "-b", "main"])
             .current_dir(&dir).output();
         Ok(())
