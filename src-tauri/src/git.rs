@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::{path::Path,process::Command};
+use std::path::Path;
 use tauri::State;
 use crate::{AppState,workspace};
 
@@ -9,7 +9,7 @@ pub struct GitSnapshot { pub branch:String,pub remote:String,pub changes:Vec<Git
 pub struct GitChange {pub status:String,pub path:String}
 
 fn cmd(root:&Path,args:&[&str])->Result<String,String>{
- let output=Command::new("git").args(args).current_dir(root).output().map_err(|e|format!("Could not launch git: {e}. Install Git and ensure it is on PATH."))?;
+ let output=crate::background_command("git").args(args).current_dir(root).output().map_err(|e|format!("Could not launch git: {e}. Install Git and ensure it is on PATH."))?;
  let out=String::from_utf8_lossy(&output.stdout).trim().to_string();
  let err=String::from_utf8_lossy(&output.stderr).trim().to_string();
  if !output.status.success(){return Err(if err.is_empty(){out}else{err});}
@@ -84,7 +84,7 @@ pub fn git_clone(url:String, parent:String, name:Option<String>)->Result<String,
  if !parent.is_dir(){return Err("Pick a destination folder".into())}
  let mut args=vec!["clone".to_string(),"--".to_string(),url];
  if let Some(n)=name{if n.is_empty()||!n.chars().all(|c|c.is_ascii_alphanumeric()||c=='_'||c=='-'){return Err("Invalid folder name".into())}args.push(n);}
- let output=Command::new("git").args(&args).current_dir(&parent).output().map_err(|e|e.to_string())?;
+ let output=crate::background_command("git").args(&args).current_dir(&parent).output().map_err(|e|e.to_string())?;
  if !output.status.success(){return Err(String::from_utf8_lossy(&output.stderr).to_string())}
  let destination=String::from_utf8_lossy(&output.stderr);
  let _=destination;
@@ -108,7 +108,7 @@ pub fn github_publish(owner:String,name:String,visibility:String,description:Str
  if !["public","private"].contains(&visibility.as_str()){return Err("Select public or private".into())}
  let slug=format!("{owner}/{name}");
  let vis=if visibility=="public"{"--public"}else{"--private"};
- let output=Command::new("gh")
+ let output=crate::background_command("gh")
  .args(["repo","create",&slug,"--source",".","--remote","origin",vis,"--description",&description,"--push"])
  .current_dir(&root).output().map_err(|e|format!("GitHub CLI is required for publishing: {e}. Install gh and run `gh auth login`."))?;
  let out=String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -127,7 +127,7 @@ pub struct GithubPullRequest {
  pub head_ref_name:String,pub base_ref_name:String,pub is_draft:bool,
 }
 fn gh(root:&Path,args:&[&str])->Result<String,String>{
- let output=Command::new("gh").args(args).current_dir(root).output().map_err(|e|format!("GitHub CLI not installed: {e}. Install gh and run 'gh auth login'."))?;
+ let output=crate::background_command("gh").args(args).current_dir(root).output().map_err(|e|format!("GitHub CLI not installed: {e}. Install gh and run 'gh auth login'."))?;
  let out=String::from_utf8_lossy(&output.stdout).to_string();
  if !output.status.success(){return Err(format!("{}{}",out,String::from_utf8_lossy(&output.stderr)))}
  Ok(out)
@@ -175,9 +175,9 @@ pub async fn github_auth_status()->Result<GithubAuth,String>{
  tauri::async_runtime::spawn_blocking(probe_github_auth).await.map_err(|e|e.to_string())
 }
 fn probe_github_auth()->GithubAuth{
- let probe=Command::new("gh").args(["auth","status"]).output();
+ let probe=crate::background_command("gh").args(["auth","status"]).output();
  let cli_available=probe.is_ok();
- let user=if !probe.as_ref().map(|o|o.status.success()).unwrap_or(false){String::new()}else{Command::new("gh").args(["api","user","--jq",".login"]).output()
+ let user=if !probe.as_ref().map(|o|o.status.success()).unwrap_or(false){String::new()}else{crate::background_command("gh").args(["api","user","--jq",".login"]).output()
   .ok().filter(|o|o.status.success())
   .map(|o|String::from_utf8_lossy(&o.stdout).trim().to_string())
   .unwrap_or_default()};
@@ -193,7 +193,7 @@ pub fn github_token_login(token:String)->Result<String,String>{
  let token=token.trim().to_string();
  if token.is_empty(){return Err("Paste a GitHub personal access token.".into())}
  if !token.chars().all(|c|c.is_ascii_graphic()){return Err("The token contains unexpected characters.".into())}
- let mut child=Command::new("gh").args(["auth","login","--with-token"])
+ let mut child=crate::background_command("gh").args(["auth","login","--with-token"])
   .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped())
   .spawn().map_err(|e|format!("GitHub CLI is required to connect with a token: {e}. Install gh from cli.github.com."))?;
  child.stdin.take().ok_or("Could not pass the token to gh")?.write_all(token.as_bytes()).map_err(|e|e.to_string())?;
@@ -203,8 +203,8 @@ pub fn github_token_login(token:String)->Result<String,String>{
   return Err(if err.is_empty(){"GitHub rejected the token. Check that it has 'repo' scope and has not expired.".into()}else{err});
  }
  // Route Git HTTPS operations through the stored gh credential.
- let _=Command::new("gh").args(["auth","setup-git"]).output();
- let user=Command::new("gh").args(["api","user","--jq",".login"]).output()
+ let _=crate::background_command("gh").args(["auth","setup-git"]).output();
+ let user=crate::background_command("gh").args(["api","user","--jq",".login"]).output()
   .ok().map(|o|String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
  Ok(if user.is_empty(){"Connected to GitHub.".into()}else{format!("Connected to GitHub as {user}.")})
 }
@@ -212,7 +212,7 @@ pub fn github_token_login(token:String)->Result<String,String>{
 /// Disconnect: drop the token from the GitHub CLI keyring.
 #[tauri::command]
 pub fn github_logout()->Result<String,String>{
- let out=Command::new("gh").args(["auth","logout","--hostname","github.com"]).output()
+ let out=crate::background_command("gh").args(["auth","logout","--hostname","github.com"]).output()
   .map_err(|e|format!("GitHub CLI not available: {e}"))?;
  if !out.status.success(){return Err(String::from_utf8_lossy(&out.stderr).trim().to_string())}
  Ok("Disconnected from GitHub.".into())
