@@ -7,6 +7,45 @@ mod owunit;
 
 use std::{collections::HashMap,path::PathBuf,sync::{Arc,Mutex}};
 
+
+// Captured, non-interactive child processes must not create visible consoles
+// when the Windows GUI executable has no attached console. Leave PTYs alone.
+pub(crate) fn background_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+ let mut command = std::process::Command::new(program);
+ #[cfg(windows)]
+ {
+  use std::os::windows::process::CommandExt;
+  const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+  command.creation_flags(CREATE_NO_WINDOW);
+ }
+ command
+}
+
+#[cfg(test)]
+mod background_process_tests {
+ use super::background_command;
+
+ #[test]
+ fn captures_output_and_exit_status() {
+  #[cfg(windows)]
+  let output = background_command("cmd.exe").args(["/D", "/C", "echo owler-probe"]).output().unwrap();
+  #[cfg(not(windows))]
+  let output = background_command("sh").args(["-c", "printf owler-probe"]).output().unwrap();
+  assert!(output.status.success());
+  assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "owler-probe");
+ }
+
+ #[cfg(windows)]
+ #[test]
+ fn background_process_has_no_console() {
+  let script = r#"Add-Type -Namespace Owler -Name ConsoleProbe -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();'; if ([Owler.ConsoleProbe]::GetConsoleWindow() -ne [System.IntPtr]::Zero) { exit 1 }; exit 0"#;
+  let output = background_command("powershell.exe")
+   .args(["-NoProfile", "-NonInteractive", "-Command", script])
+   .output().unwrap();
+  assert!(output.status.success(), "console probe failed: {}", String::from_utf8_lossy(&output.stderr));
+ }
+}
+
 pub struct AppState {
  // `workspace` is the active/primary root (drives git, terminal, OW compile).
  // `roots` holds every open folder; roots[0] mirrors `workspace`.
